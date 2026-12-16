@@ -1,0 +1,8 @@
+# Responsables par zone du dépôt : leur relecture est demandée automatiquement sur les PR.
+# Remplacer les identifiants GitHub ci-dessous.
+*                      @MEMBRE-1 @MEMBRE-2 @MEMBRE-3
+/.github/              @MEMBRE-1
+/deploy/               @MEMBRE-1
+/services/search/      @MEMBRE-1
+/frontend/             @MEMBRE-2
+/design-system/        @MEMBRE-2

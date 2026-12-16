@@ -1,0 +1,25 @@
+# Secrets et environnements locaux
+.env
+.env.*
+*.pem
+*.key
+kubeconfig*
+
+# Python
+__pycache__/
+.venv/
+*.pyc
+
+# Node
+node_modules/
+dist/
+
+# Java
+target/
+*.class
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

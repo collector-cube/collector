@@ -1,0 +1,12 @@
+# Mises à jour automatiques des dépendances (PR ouvertes par Dependabot).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directories:
+      - "/services/*"
+    schedule:
+      interval: weekly

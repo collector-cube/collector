@@ -1,0 +1,57 @@
+# Socle commun : contrôles de sécurité transverses, sur tout le dépôt.
+# Tourne à chaque PR et à chaque push sur main.
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Secrets (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # tout l'historique, pour scanner chaque commit
+      - name: Gitleaks
+        # Image Docker plutôt que l'action officielle : l'action exige une licence pour les organisations.
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest \
+            detect --source /repo --redact --verbose
+
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Semgrep
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep \
+            semgrep scan --config auto --error
+
+  iac:
+    name: IaC (KICS)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: KICS sur les manifests et Dockerfiles
+        run: |
+          docker run --rm -v "$PWD:/path" checkmarx/kics:latest \
+            scan -p /path/deploy,/path/services --fail-on high --ignore-on-exit results || true
+        # Retirer "|| true" et "--ignore-on-exit results" une fois les manifests stabilisés,
+        # pour que le job bloque la PR sur une vulnérabilité « high ».
+
+  dependencies:
+    name: Dépendances (Trivy fs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy sur le système de fichiers
+        run: |
+          docker run --rm -v "$PWD:/src" aquasec/trivy:latest \
+            fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 /src

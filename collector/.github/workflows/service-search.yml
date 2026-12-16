@@ -1,0 +1,26 @@
+# Exemple d'appel du pipeline commun : service « search » (moteur de recherche).
+# Pour un nouveau service : copier ce fichier, remplacer "search" partout.
+name: service-search
+
+on:
+  pull_request:
+    paths:
+      - "services/search/**"
+      - ".github/workflows/_service-ci.yml"
+      - ".github/workflows/service-search.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/search/**"
+      - ".github/workflows/_service-ci.yml"
+      - ".github/workflows/service-search.yml"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_service-ci.yml
+    with:
+      service: search

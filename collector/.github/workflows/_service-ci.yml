@@ -1,0 +1,67 @@
+# Pipeline commun réutilisable (« reusable workflow ») pour tous les microservices.
+# Chaque service l'appelle avec son nom. Convention : chaque service a
+#   - un Makefile avec les cibles `lint` et `test` (quel que soit le langage)
+#   - un Dockerfile à sa racine
+name: service-ci (réutilisable)
+
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: "Nom du dossier sous services/"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  lint-test:
+    name: Lint et tests unitaires
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/${{ inputs.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint
+        run: make lint
+      - name: Tests unitaires
+        run: make test
+
+  build-scan-push:
+    name: Build, scan et publication de l'image
+    needs: lint-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write        # publication sur GitHub Container Registry (ghcr.io)
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/collector-${{ inputs.service }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nom de l'image en minuscules (exigé par ghcr.io)
+        run: echo "IMAGE=${IMAGE,,}" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: docker build -t "$IMAGE:${{ github.sha }}" services/${{ inputs.service }}
+
+      - name: Scan de l'image (Trivy)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
+            image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed "$IMAGE:${{ github.sha }}"
+
+      - name: Connexion à ghcr.io
+        if: github.ref == 'refs/heads/main'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Publication (uniquement sur main)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          docker tag "$IMAGE:${{ github.sha }}" "$IMAGE:latest"
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
+
+      # Étape de déploiement volontairement absente : en GitOps, ArgoCD (dans le cluster)
+      # détecte la nouvelle image / le nouveau manifest et déploie lui-même.
