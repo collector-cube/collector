@@ -15,7 +15,7 @@ jobs:
     name: Secrets (Gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0          # tout l'historique, pour scanner chaque commit
       - name: Gitleaks
@@ -28,7 +28,7 @@ jobs:
     name: SAST (Semgrep)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Semgrep
         run: |
           docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep \
@@ -38,7 +38,7 @@ jobs:
     name: IaC (KICS)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: KICS sur les manifests et Dockerfiles
         run: |
           docker run --rm -v "$PWD:/path" checkmarx/kics:latest \
@@ -50,7 +50,7 @@ jobs:
     name: Dépendances (Trivy fs)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Trivy sur le système de fichiers
         run: |
           docker run --rm -v "$PWD:/src" aquasec/trivy:latest \

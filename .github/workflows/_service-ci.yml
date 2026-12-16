@@ -23,7 +23,7 @@ jobs:
       run:
         working-directory: services/${{ inputs.service }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Lint
         run: make lint
       - name: Tests unitaires
@@ -39,7 +39,7 @@ jobs:
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/collector-${{ inputs.service }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Nom de l'image en minuscules (exigé par ghcr.io)
         run: echo "IMAGE=${IMAGE,,}" >> "$GITHUB_ENV"
