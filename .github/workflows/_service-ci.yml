@@ -2,6 +2,10 @@
 # Chaque service l'appelle avec son nom. Convention : chaque service a
 #   - un Makefile avec les cibles `lint` et `test` (quel que soit le langage)
 #   - un Dockerfile à sa racine
+#
+# Sécurité : aucune expression ${{ ... }} directement dans un bloc `run:`.
+# Les valeurs passent par des variables d'environnement, pour éviter l'injection de commandes
+# (règle Semgrep « run-shell-injection »).
 name: service-ci (réutilisable)
 
 on:
@@ -23,7 +27,7 @@ jobs:
       run:
         working-directory: services/${{ inputs.service }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Lint
         run: make lint
       - name: Tests unitaires
@@ -37,31 +41,48 @@ jobs:
       contents: read
       packages: write        # publication sur GitHub Container Registry (ghcr.io)
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/collector-${{ inputs.service }}
+      SERVICE: ${{ inputs.service }}
+      OWNER: ${{ github.repository_owner }}
+      SHA: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Nom de l'image en minuscules (exigé par ghcr.io)
-        run: echo "IMAGE=${IMAGE,,}" >> "$GITHUB_ENV"
+      - name: Nom de l'image (en minuscules, exigé par ghcr.io)
+        run: |
+          IMAGE="ghcr.io/${OWNER}/collector-${SERVICE}"
+          echo "IMAGE=${IMAGE,,}" >> "$GITHUB_ENV"
 
       - name: Build
-        run: docker build -t "$IMAGE:${{ github.sha }}" services/${{ inputs.service }}
+        run: docker build -t "${IMAGE}:${SHA}" "services/${SERVICE}"
 
       - name: Scan de l'image (Trivy)
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
-            image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed "$IMAGE:${{ github.sha }}"
+            image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed "${IMAGE}:${SHA}"
 
       - name: Connexion à ghcr.io
-        if: github.ref == 'refs/heads/main'
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+        if: github.event_name == 'push'
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_USER: ${{ github.actor }}
+        run: echo "${REGISTRY_TOKEN}" | docker login ghcr.io -u "${REGISTRY_USER}" --password-stdin
 
-      - name: Publication (uniquement sur main)
-        if: github.ref == 'refs/heads/main'
+      # Publication après fusion uniquement (push sur develop ou master, jamais sur une PR) :
+      #   develop -> tags <sha> et "develop" (environnement d'intégration)
+      #   master  -> tags <sha> et "latest"  (version livrée)
+      - name: Publication
+        if: github.event_name == 'push'
+        env:
+          BRANCH: ${{ github.ref_name }}
         run: |
-          docker tag "$IMAGE:${{ github.sha }}" "$IMAGE:latest"
-          docker push "$IMAGE:${{ github.sha }}"
-          docker push "$IMAGE:latest"
+          case "${BRANCH}" in
+            master)  CHANNEL=latest ;;
+            develop) CHANNEL=develop ;;
+            *) echo "Branche ${BRANCH} : pas de publication"; exit 0 ;;
+          esac
+          docker tag "${IMAGE}:${SHA}" "${IMAGE}:${CHANNEL}"
+          docker push "${IMAGE}:${SHA}"
+          docker push "${IMAGE}:${CHANNEL}"
 
       # Étape de déploiement volontairement absente : en GitOps, ArgoCD (dans le cluster)
       # détecte la nouvelle image / le nouveau manifest et déploie lui-même.
