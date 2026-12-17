@@ -9,7 +9,7 @@ on:
       - ".github/workflows/_service-ci.yml"
       - ".github/workflows/service-search.yml"
   push:
-    branches: [main]
+    branches: [develop, master]
     paths:
       - "services/search/**"
       - ".github/workflows/_service-ci.yml"
