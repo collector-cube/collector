@@ -1,12 +1,18 @@
 # Mises à jour automatiques des dépendances (PR ouvertes par Dependabot).
+# cooldown : Dependabot attend 7 jours après la publication d'une nouvelle version avant de la proposer.
+# Une version piégée ou instable est généralement détectée et retirée dans ce délai (voir ADR 0003).
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: docker
     directories:
       - "/services/*"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
